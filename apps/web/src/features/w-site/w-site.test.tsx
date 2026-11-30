@@ -16,9 +16,16 @@ import { agencyListingsQuery } from '@/features/w-agencies/api/queries';
 import * as inquiryApi from '@/features/w-inquiry/api';
 import { officeSiteSchema } from './api/schemas';
 import { OfficeContactActions } from './components/OfficeContactActions';
+import { OfficeContours } from './components/OfficeContours';
 import { OfficeNotFound } from './components/OfficeNotFound';
 import { officeSlugFromHost, publicHostOf } from './lib/host';
-import { officeBrandCss, officeContactAgency, officeHomeTitle, officeHomeUrl } from './lib/site';
+import {
+  officeBrandCss,
+  officeContactAgency,
+  officeHomeTitle,
+  officeHomeUrl,
+  officePlace,
+} from './lib/site';
 
 vi.mock('@/features/w-inquiry/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/w-inquiry/api')>()),
@@ -100,6 +107,29 @@ describe('office site helpers', () => {
     );
   });
 
+  it('names the place from the 읍면동, else from the road address, and never guesses', () => {
+    expect(officePlace({ emdName: '조례동', roadAddress: '전라남도 순천시 호수공원길 24' })).toBe(
+      '순천 조례동',
+    );
+    expect(officePlace({ emdName: null, roadAddress: '전라남도 순천시 해룡면 신대1로 18' })).toBe(
+      '순천 해룡면',
+    );
+    expect(officePlace({ roadAddress: '전남광주통합특별시 순천시 해룡면 신대1로 18' })).toBe(
+      '순천 해룡면',
+    );
+    // 동 areas: the road address names no 동, and 시 / 도 words are never taken for one.
+    expect(officePlace({ emdName: ' ', roadAddress: '전라남도 순천시 연향번영길 12' })).toBeNull();
+  });
+
+  it('draws the same contour art for an office every time, and different art per office', () => {
+    const a1 = render(<OfficeContours seed="office-a" />).container.innerHTML;
+    const a2 = render(<OfficeContours seed="office-a" />).container.innerHTML;
+    const b = render(<OfficeContours seed="office-b" />).container.innerHTML;
+    expect(a1).toBe(a2);
+    expect(a1).not.toBe(b);
+    expect(a1).toContain('aria-hidden="true"');
+  });
+
   it('queries only the listings the office registered first', () => {
     const q = agencyListingsQuery('a1', { page: 2 }, { primaryOnly: true });
     expect(q).toMatchObject({ primaryAgencyId: 'a1', page: 2 });
@@ -162,6 +192,15 @@ describe('<OfficeContactActions>', () => {
       'aria-haspopup',
       'dialog',
     );
+  });
+
+  it('leads with 문의하기 and shows the number on brand surfaces; the phone bar says 전화하기', () => {
+    const { unmount } = render(<OfficeContactActions agency={agency} variant="hero" />);
+    expect(screen.getByRole('link', { name: /전화하기/ })).toHaveTextContent('061-000-0000');
+    expect(screen.getByRole('button', { name: '문의하기' })).toBeInTheDocument();
+    unmount();
+    render(<OfficeContactActions agency={agency} variant="bar" />);
+    expect(screen.getByRole('link', { name: /전화하기/ })).toHaveTextContent('전화하기');
   });
 
   it('logs a CALL from the office site when a phone dials', async () => {

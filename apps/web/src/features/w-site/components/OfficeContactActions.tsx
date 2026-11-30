@@ -29,7 +29,8 @@ export interface OfficeContactActionsProps {
   agency: OfficeContactAgency;
   /**
    * `header`: number + 문의하기 (desktop header), `icon`: a round call button (mobile header),
-   * `hero` / `bar`: two equal buttons (hero, mobile sticky bar).
+   * `hero`: 문의하기 + number on a brand surface (hero, 문의 band), `bar`: two equal buttons
+   * (mobile sticky bar).
    */
   variant: 'header' | 'icon' | 'hero' | 'bar';
   className?: string;
@@ -74,10 +75,10 @@ export function OfficeContactActions({ agency, variant, className }: OfficeConta
       aria-label={`${agency.name}에 전화하기, ${phone}`}
     >
       <Icon name="phone" size={variant === 'icon' ? 20 : 18} />
-      {variant === 'icon' ? null : variant === 'header' ? (
-        <span className="num">{phone}</span>
-      ) : (
+      {variant === 'icon' ? null : variant === 'bar' ? (
         '전화하기'
+      ) : (
+        <span className="num">{phone}</span>
       )}
     </a>
   );

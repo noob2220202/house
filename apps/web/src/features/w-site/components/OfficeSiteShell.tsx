@@ -8,7 +8,13 @@ import { displayPhone, fullAddress, telHref } from '@/features/w-agencies/lib/ag
 import { getBusinessInfo } from '@/lib/site/settings';
 import type { OfficeSite } from '../api/schemas';
 import { mainSiteUrl } from '../lib/host';
-import { OFFICE_NAV, OFFICE_ROUTES, officeBrandCss, officeContactAgency } from '../lib/site';
+import {
+  OFFICE_NAV,
+  OFFICE_ROUTES,
+  officeBrandCss,
+  officeContactAgency,
+  officePlace,
+} from '../lib/site';
 import { OfficeContactActions } from './OfficeContactActions';
 import styles from './OfficeSite.module.css';
 
@@ -76,12 +82,16 @@ export function OfficeLogo({
 function OfficeHeader({ site }: { site: OfficeSite }) {
   const a = site.agency;
   const contact = officeContactAgency(site);
+  const place = officePlace(site.agency);
   return (
     <header className={styles.header}>
       <div className={`container ${styles.headerInner}`}>
         <Link href={OFFICE_ROUTES.home} className={styles.brand} aria-label={`${a.name} 홈`}>
           <OfficeLogo site={site} size={40} className={styles.brandLogo} />
-          <span className={styles.brandName}>{a.name}</span>
+          <span className={styles.brandText}>
+            <span className={styles.brandName}>{a.name}</span>
+            {place && <span className={styles.brandPlace}>{place}</span>}
+          </span>
         </Link>
         <nav className={styles.nav} aria-label="사무소 홈페이지 메뉴">
           {OFFICE_NAV.map((item) => (
@@ -128,8 +138,24 @@ async function OfficeFooter({ site }: { site: OfficeSite }) {
   return (
     <footer className={styles.footer}>
       <div className={`container ${styles.footerInner}`}>
-        <div className={styles.footOffice}>
-          <p className={styles.footName}>{a.name}</p>
+        <div className={styles.footTop}>
+          <div className={styles.footBrand}>
+            <OfficeLogo site={site} size={44} className={styles.footLogo} />
+            <p className={styles.footName}>{a.name}</p>
+          </div>
+          {tel ? (
+            <a href={tel} className={styles.footTel}>
+              <span>대표번호</span>
+              <b className="num">{displayPhone(a.phone)}</b>
+            </a>
+          ) : (
+            <p className={styles.footTel}>
+              <span>대표번호</span>
+              <b className="num">{a.phone}</b>
+            </p>
+          )}
+        </div>
+        <div className={styles.footCols}>
           <dl className={styles.footDl}>
             {office.map((row) => (
               <div key={row.label}>
@@ -137,37 +163,33 @@ async function OfficeFooter({ site }: { site: OfficeSite }) {
                 <dd className={row.num ? 'num' : undefined}>{row.value}</dd>
               </div>
             ))}
-            <div>
-              <dt>대표번호</dt>
-              <dd className="num">{tel ? <a href={tel}>{displayPhone(a.phone)}</a> : a.phone}</dd>
-            </div>
           </dl>
+          <div className={styles.footPlatform}>
+            <p className={styles.poweredBy}>
+              이 홈페이지는{' '}
+              <a href={mainSiteUrl('/')} className={styles.poweredLink}>
+                {BRAND.name}
+              </a>
+              {josa(BRAND.name, '이', '가').slice(BRAND.name.length)} 제공해요
+            </p>
+            <nav className={styles.footLegal} aria-label="약관 및 정책">
+              <a href={mainSiteUrl(ROUTES.terms('service'))}>이용약관</a>
+              <a href={mainSiteUrl(ROUTES.terms('privacy'))}>
+                <b>개인정보처리방침</b>
+              </a>
+              <a href={mainSiteUrl(ROUTES.agency(a.id))}>{BRAND.name}에서 사무소 보기</a>
+            </nav>
+            <p className={styles.footBiz}>
+              {platform.map((item) => (
+                <span key={item}>{item}</span>
+              ))}
+            </p>
+          </div>
         </div>
-        <div className={styles.footPlatform}>
-          <p className={styles.poweredBy}>
-            이 홈페이지는{' '}
-            <a href={mainSiteUrl('/')} className={styles.poweredLink}>
-              {BRAND.name}
-            </a>
-            {josa(BRAND.name, '이', '가').slice(BRAND.name.length)} 제공해요
-          </p>
-          <nav className={styles.footLegal} aria-label="약관 및 정책">
-            <a href={mainSiteUrl(ROUTES.terms('service'))}>이용약관</a>
-            <a href={mainSiteUrl(ROUTES.terms('privacy'))}>
-              <b>개인정보처리방침</b>
-            </a>
-            <a href={mainSiteUrl(ROUTES.agency(a.id))}>{BRAND.name}에서 사무소 보기</a>
-          </nav>
-          <p className={styles.footBiz}>
-            {platform.map((item) => (
-              <span key={item}>{item}</span>
-            ))}
-          </p>
-          <p className={styles.footCopy}>
-            매물 정보는 {josa(a.name, '이', '가')} 등록하며, {josa(BRAND.name, '은', '는')}{' '}
-            통신판매중개자로서 거래 당사자가 아닙니다. © {year} {BRAND.name}
-          </p>
-        </div>
+        <p className={styles.footCopy}>
+          매물 정보는 {josa(a.name, '이', '가')} 등록하며, {josa(BRAND.name, '은', '는')}{' '}
+          통신판매중개자로서 거래 당사자가 아닙니다. © {year} {BRAND.name}
+        </p>
       </div>
     </footer>
   );

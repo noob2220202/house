@@ -11,10 +11,11 @@ import {
   Select,
   TabPanel,
   Tabs,
+  cx,
 } from '@house/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import {
   AGENCY_LISTINGS_PAGE_SIZE,
   agencyKeys,
@@ -65,6 +66,10 @@ export interface AgencyListingsProps {
   primaryOnly?: boolean;
   /** Numbers on the tabs (default: on). Off when `total` / `countsByAsset` may be inexact. */
   showCounts?: boolean;
+  /** No 종류 tab row when the office lists one 종류 only (a lone "전체 | 아파트" row says nothing). */
+  hideSingleKindTabs?: boolean;
+  /** Extra class of the card list (the office site's wider grid; phones keep the row list). */
+  listClassName?: string;
 }
 
 /**
@@ -80,6 +85,8 @@ export function AgencyListings({
   initialKey,
   primaryOnly = false,
   showCounts = true,
+  hideSingleKindTabs = false,
+  listClassName,
 }: AgencyListingsProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -120,16 +127,20 @@ export function AgencyListings({
   const tab = params.assetType ?? ALL;
   const page = listings.data;
   const filtered = params.assetType !== null || params.dealType !== null;
+  // A `?type` the office does not list keeps its tab row, so the visitor can get back to 전체.
+  const withTabs = !hideSingleKindTabs || tabs.length > 2 || params.assetType !== null;
 
   return (
     <div ref={topRef} className={styles.listings}>
-      <Tabs
-        label="매물 종류"
-        idBase="agency-listings"
-        items={tabs}
-        value={tab}
-        onChange={(v) => update({ assetType: v === ALL ? null : (v as AssetType) })}
-      />
+      {withTabs && (
+        <Tabs
+          label="매물 종류"
+          idBase="agency-listings"
+          items={tabs}
+          value={tab}
+          onChange={(v) => update({ assetType: v === ALL ? null : (v as AssetType) })}
+        />
+      )}
       <div className={styles.listTools}>
         <div className={styles.dealChips} role="group" aria-label="거래 유형">
           <Chip selected={params.dealType === null} onClick={() => update({ dealType: null })}>
@@ -154,9 +165,9 @@ export function AgencyListings({
         />
       </div>
 
-      <TabPanel idBase="agency-listings" value={tab} current={tab}>
+      <Panel withTabs={withTabs} tab={tab}>
         {listings.isPending ? (
-          <LoadingRegion label="매물을 불러오는 중" className={styles.cardGrid}>
+          <LoadingRegion label="매물을 불러오는 중" className={cx(styles.cardGrid, listClassName)}>
             {Array.from({ length: 6 }, (_, i) => (
               <ListingCardSkeleton key={i} />
             ))}
@@ -205,7 +216,7 @@ export function AgencyListings({
             {/* One list: cards on wide screens, compact rows on phones (CSS switch on the same
                 markup → no layout shift, no second copy of the list). */}
             <ul
-              className={styles.listingList}
+              className={cx(styles.listingList, listClassName)}
               data-stale={listings.isPlaceholderData || undefined}
               aria-busy={listings.isFetching || undefined}
             >
@@ -225,7 +236,25 @@ export function AgencyListings({
             )}
           </>
         )}
-      </TabPanel>
+      </Panel>
     </div>
+  );
+}
+
+/** The tab panel of the 종류 tabs, or a plain wrapper when the tab row is left out. */
+function Panel({
+  withTabs,
+  tab,
+  children,
+}: {
+  withTabs: boolean;
+  tab: string;
+  children: ReactNode;
+}) {
+  if (!withTabs) return <div>{children}</div>;
+  return (
+    <TabPanel idBase="agency-listings" value={tab} current={tab}>
+      {children}
+    </TabPanel>
   );
 }

@@ -372,10 +372,14 @@ Every endpoint: happy path, authz failure, validation failure in e2e (`test/e2e/
   the inquiry dialog, `source: 'SITE'`)), mobile compact header + sticky bottom bar (전화 / 문의하기), footer with the office
   disclosure (상호 · 대표 · 등록번호 · 주소 · 전화, the 공인중개사법 표시 items) + "이 홈페이지는 순천부동산지도가 제공해요" link to
   the main site + the platform business line. Brand colour = CSS vars from `AGENCY_SITE_COLORS` on the shell root.
-- Home: hero (cover or `OfficeCoverArt`, logo, name, tagline, 대표 공인중개사, 등록 확인 badge, 보유 매물 수), 매물 (asset/deal
-  chips, sort, grid of listing cards → `/listing/<id>` relative, `?page`), 사무소 소개 (intro, specialties, licensed
-  members), 오시는 길 (address, hours, `MapView` — Kakao falls back to the static map automatically when the subdomain is
-  not registered in Kakao Developers, 길찾기 link).
+- Home (redesigned 2026-11-29): full-bleed hero on the office's brand colour (`--brand-press`; the cover photo under a
+  brand tint when there is one, else `OfficeContours` — topographic lines seeded by the agency id), logo, 등록 중개사무소
+  badge, place (읍면동, else the 읍/면/동 word of the road address), name, tagline, 대표 공인중개사, 공인중개사 수, 영업 상태,
+  문의하기 + number; a "직접 등록한 매물" panel (primary total + per-종류 links to `/?type=<asset>#listings`). Then 매물
+  (deal chips, sort, 종류 tabs only when the office lists more than one 종류, wider card grid → `/listing/<id>` relative,
+  `?page`), 사무소 소개 on a brand tint (facts, intro, people cards), 오시는 길 (address, 카카오맵 길찾기, phone, hours
+  with today highlighted, `MapView` — Kakao falls back to the static map automatically when the subdomain is not
+  registered in Kakao Developers), a brand 문의 band, dark footer.
 - Listing detail: reuse the listing page in an `office` variant — only listings whose `primaryAgency.id` is the site's
   agency (else 404); no 관심/신고 buttons (신고 → link "순천부동산지도에서 신고하기" to the main listing URL), no similar
   listings from other offices, breadcrumbs to the office home, contact = this office only (inquiry dialog with

@@ -57,3 +57,17 @@ export function officeContactAgency(site: OfficeSite): OfficeContactAgency {
     addressDetail: a.addressDetail,
   };
 }
+
+/**
+ * "순천 해룡면" — where the office is, for the brand lockup: the 읍면동 name when the profile has
+ * one, else the 읍/면/동 word of the road address ("… 순천시 해룡면 신대1로 18"); null when neither
+ * says it (road addresses in 동 areas usually name no 동 — nothing is guessed).
+ */
+export function officePlace(
+  agency: Pick<OfficeSite['agency'], 'emdName' | 'roadAddress'>,
+): string | null {
+  const emd =
+    agency.emdName?.trim() ||
+    / (\S+[읍면동]) /.exec(` ${agency.roadAddress.replace(/^.*?[시군] /, '')} `)?.[1];
+  return emd ? `${BRAND.region.replace(/시$/, '')} ${emd}` : null;
+}
