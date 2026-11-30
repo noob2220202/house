@@ -58,16 +58,47 @@ export function officeContactAgency(site: OfficeSite): OfficeContactAgency {
   };
 }
 
+/** The 읍/면/동 word of an address after its 시/군 ("… 순천시 조례동 1608" → "조례동"). */
+function emdWord(address: string | null | undefined): string | undefined {
+  if (!address) return undefined;
+  return / (\S+[읍면동]) /.exec(` ${address.replace(/^.*?[시군] /, '')} `)?.[1];
+}
+
 /**
  * "순천 해룡면" — where the office is, for the brand lockup: the 읍면동 name when the profile has
- * one, else the 읍/면/동 word of the road address ("… 순천시 해룡면 신대1로 18"); null when neither
- * says it (road addresses in 동 areas usually name no 동 — nothing is guessed).
+ * one, else the 읍/면/동 word of the road address ("… 순천시 해룡면 신대1로 18"), else of the 지번
+ * address ("… 순천시 조례동 1608"); null when none says it (nothing is guessed).
  */
 export function officePlace(
-  agency: Pick<OfficeSite['agency'], 'emdName' | 'roadAddress'>,
+  agency: Pick<OfficeSite['agency'], 'emdName' | 'roadAddress'> & {
+    jibunAddress?: string | null;
+  },
 ): string | null {
-  const emd =
-    agency.emdName?.trim() ||
-    / (\S+[읍면동]) /.exec(` ${agency.roadAddress.replace(/^.*?[시군] /, '')} `)?.[1];
+  const emd = agency.emdName?.trim() || emdWord(agency.roadAddress) || emdWord(agency.jibunAddress);
   return emd ? `${BRAND.region.replace(/시$/, '')} ${emd}` : null;
+}
+
+/**
+ * The name the logo initials are taken from: without the city in front ("순천조례부동산" →
+ * "조례부동산", so the tile reads "조례", not "순천" — the city of every office here). Kept when
+ * less than two letters would be left ("순천역 공인중개사사무소").
+ */
+export function officeLogoName(name: string): string {
+  const city = BRAND.region.replace(/시$/, '');
+  const rest = name.trim().replace(new RegExp(`^${city}(시)?\\s*`), '');
+  const core = rest.replace(/\s*(공인중개사\s*사무소|공인중개사|중개사무소|부동산)\s*$/, '').trim();
+  return Array.from(core).length >= 2 ? rest : name;
+}
+
+/** Kakao's own names may not hold the commas of its link format. */
+const kakaoName = (name: string) => name.replace(/,/g, ' ').trim();
+
+/** The office's spot on 카카오맵 (a pin with its name). */
+export function kakaoPlaceUrl(name: string, lat: number, lng: number): string {
+  return `https://map.kakao.com/link/map/${encodeURIComponent(kakaoName(name))},${lat},${lng}`;
+}
+
+/** 카카오맵 길찾기 with the office as the destination. */
+export function kakaoDirectionsUrl(name: string, lat: number, lng: number): string {
+  return `https://map.kakao.com/link/to/${encodeURIComponent(kakaoName(name))},${lat},${lng}`;
 }

@@ -2,6 +2,7 @@ import { agencySitePalette } from '@house/shared';
 import type { Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { MapFrameProvider } from '@/components/map/MapView';
 import { loadOfficeSite } from '@/features/w-site/api/server';
 import { OfficeSiteShell } from '@/features/w-site/components/OfficeSiteShell';
 
@@ -30,5 +31,10 @@ export default async function OfficeSiteLayout({
   const { slug } = await params;
   const site = await loadOfficeSite(slug);
   if (!site) notFound();
-  return <OfficeSiteShell site={site}>{children}</OfficeSiteShell>;
+  // Kakao refuses its SDK to office hosts: maps come through the main site's frame.
+  return (
+    <MapFrameProvider>
+      <OfficeSiteShell site={site}>{children}</OfficeSiteShell>
+    </MapFrameProvider>
+  );
 }

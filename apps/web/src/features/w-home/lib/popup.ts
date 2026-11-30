@@ -11,6 +11,7 @@ const EXCLUDED_PREFIXES = [
   '/auth',
   '/maintenance',
   '/dev',
+  '/embed',
   '/mock-api',
   '/api',
 ];

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contentSecurityPolicy, parseOrigins } from './csp.mjs';
+import { contentSecurityPolicy, officeHostsSource, parseOrigins } from './csp.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -116,22 +116,46 @@ export function officeSiteRewrites(rootDomain) {
   ];
 }
 
-const securityHeaders = [
+const cspOptions = {
+  dev: !isProd,
+  mediaHosts,
+  postcodeScriptUrl: process.env.NEXT_PUBLIC_POSTCODE_SCRIPT_URL,
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+};
+
+/** Headers of every page, /embed/* included (below). */
+const baseHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'geolocation=(self), camera=(), microphone=(), payment=()' },
-  {
-    key: 'Content-Security-Policy',
-    value: contentSecurityPolicy({
-      dev: !isProd,
-      mediaHosts,
-      postcodeScriptUrl: process.env.NEXT_PUBLIC_POSTCODE_SCRIPT_URL,
-    }),
-  },
   ...(isProd
     ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]
     : []),
+];
+
+const securityHeaders = [
+  ...baseHeaders,
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Content-Security-Policy', value: contentSecurityPolicy(cspOptions) },
+];
+
+/**
+ * /embed/*: the map frame of the office sites (src/lib/map/embed.ts), framed by `<slug>.<root>`
+ * pages. `frame-ancestors` names the office hosts, and Next sends no X-Frame-Options here
+ * (SAMEORIGIN refuses other hosts). nginx still adds SAMEORIGIN to every response; browsers ignore
+ * it when the CSP has frame-ancestors.
+ */
+const officeHosts = officeHostsSource(cspOptions.siteUrl, siteRootDomainOf());
+const embedHeaders = [
+  ...baseHeaders,
+  {
+    key: 'Content-Security-Policy',
+    value: contentSecurityPolicy({
+      ...cspOptions,
+      frameAncestors: ["'self'", ...(officeHosts ? [officeHosts] : [])],
+    }),
+  },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];
 
 /** @type {import('next').NextConfig} */
@@ -173,7 +197,8 @@ const nextConfig = {
   },
   async headers() {
     return [
-      { source: '/:path*', headers: securityHeaders },
+      { source: '/:path((?!embed/).*)', headers: securityHeaders },
+      { source: '/embed/:path*', headers: embedHeaders },
       // Dev-only / mock routes must never be indexed.
       { source: '/dev/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       {

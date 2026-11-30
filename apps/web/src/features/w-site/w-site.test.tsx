@@ -1,4 +1,5 @@
 import { AGENCY_SITE_COLORS } from '@house/shared';
+import { agencyInitials } from '@house/ui';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,10 +21,13 @@ import { OfficeContours } from './components/OfficeContours';
 import { OfficeNotFound } from './components/OfficeNotFound';
 import { officeSlugFromHost, publicHostOf } from './lib/host';
 import {
+  kakaoDirectionsUrl,
+  kakaoPlaceUrl,
   officeBrandCss,
   officeContactAgency,
   officeHomeTitle,
   officeHomeUrl,
+  officeLogoName,
   officePlace,
 } from './lib/site';
 
@@ -119,6 +123,33 @@ describe('office site helpers', () => {
     );
     // 동 areas: the road address names no 동, and 시 / 도 words are never taken for one.
     expect(officePlace({ emdName: ' ', roadAddress: '전라남도 순천시 연향번영길 12' })).toBeNull();
+    // …but the 지번 address does.
+    expect(
+      officePlace({
+        emdName: null,
+        roadAddress: '전남광주통합특별시 순천시 지봉로 485',
+        jibunAddress: '전남광주통합특별시 순천시 조례동 1608',
+      }),
+    ).toBe('순천 조례동');
+  });
+
+  it('takes the logo initials without the city every office here shares', () => {
+    expect(agencyInitials(officeLogoName('순천조례부동산'))).toBe('조례');
+    expect(agencyInitials(officeLogoName('순천시 연향 공인중개사사무소'))).toBe('연향');
+    expect(agencyInitials(officeLogoName('신대중앙 공인중개사사무소'))).toBe('신대');
+    // Nothing (or one letter) would be left: the name stays as it is.
+    expect(officeLogoName('순천역 공인중개사사무소')).toBe('순천역 공인중개사사무소');
+    expect(officeLogoName('순천부동산')).toBe('순천부동산');
+  });
+
+  it('links the office spot and 길찾기 on 카카오맵 by coordinates', () => {
+    expect(kakaoPlaceUrl('순천조례부동산', 34.9562, 127.5289)).toBe(
+      `https://map.kakao.com/link/map/${encodeURIComponent('순천조례부동산')},34.9562,127.5289`,
+    );
+    // Commas would split Kakao's "name,lat,lng" format.
+    expect(kakaoDirectionsUrl('가,나', 34.9, 127.5)).toBe(
+      `https://map.kakao.com/link/to/${encodeURIComponent('가 나')},34.9,127.5`,
+    );
   });
 
   it('draws the same contour art for an office every time, and different art per office', () => {

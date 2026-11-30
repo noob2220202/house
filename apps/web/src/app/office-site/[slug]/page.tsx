@@ -120,6 +120,7 @@ export default async function OfficeSiteHomePage({
         countsExact={facts.exact}
         initialListings={isDefault ? all : filtered}
         initialListingsKey={JSON.stringify(agencyListingsQuery(a.id, listingParams, PRIMARY))}
+        recentListings={all?.items.slice(0, 3) ?? []}
       />
     </>
   );

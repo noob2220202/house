@@ -1,4 +1,4 @@
-export { MapView, type MapViewProps } from './MapView';
+export { MapFrameProvider, MapView, type MapViewProps } from './MapView';
 export {
   ClusterBubble,
   ComplexMarkerView,

@@ -29,10 +29,10 @@ export interface OfficeContactActionsProps {
   agency: OfficeContactAgency;
   /**
    * `header`: number + 문의하기 (desktop header), `icon`: a round call button (mobile header),
-   * `hero`: 문의하기 + number on a brand surface (hero, 문의 band), `bar`: two equal buttons
-   * (mobile sticky bar).
+   * `hero`: 문의하기 + number on a brand surface (hero, 문의 band), `card`: the same on a light
+   * card (대표 공인중개사, 매물 문의 tile), `bar`: two equal buttons (mobile sticky bar).
    */
-  variant: 'header' | 'icon' | 'hero' | 'bar';
+  variant: 'header' | 'icon' | 'hero' | 'card' | 'bar';
   className?: string;
 }
 

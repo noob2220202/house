@@ -1,5 +1,11 @@
 'use client';
-import { DEAL_TYPE_LABEL, DealType, LISTING_SORT_LABEL, type AssetType } from '@house/shared';
+import {
+  DEAL_TYPE_LABEL,
+  DealType,
+  LISTING_SORT_LABEL,
+  ListingSort,
+  type AssetType,
+} from '@house/shared';
 import {
   Button,
   Chip,
@@ -15,7 +21,7 @@ import {
 } from '@house/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import {
   AGENCY_LISTINGS_PAGE_SIZE,
   agencyKeys,
@@ -70,6 +76,13 @@ export interface AgencyListingsProps {
   hideSingleKindTabs?: boolean;
   /** Extra class of the card list (the office site's wider grid; phones keep the row list). */
   listClassName?: string;
+  /**
+   * Fewer listings than this (and no filter in the URL): no 종류 tabs, 거래 chips, sort or count
+   * line — filtering three cards says nothing. Default 0 (always shown).
+   */
+  minTotalForTools?: number;
+  /** Last item of the unfiltered list's last page (the office site's 문의 tile). */
+  trailing?: ReactNode;
 }
 
 /**
@@ -87,6 +100,8 @@ export function AgencyListings({
   showCounts = true,
   hideSingleKindTabs = false,
   listClassName,
+  minTotalForTools = 0,
+  trailing,
 }: AgencyListingsProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -127,8 +142,11 @@ export function AgencyListings({
   const tab = params.assetType ?? ALL;
   const page = listings.data;
   const filtered = params.assetType !== null || params.dealType !== null;
+  // A filter in the URL keeps the tools, so the visitor can get back to 전체.
+  const withTools = filtered || params.sort !== ListingSort.LATEST || total >= minTotalForTools;
   // A `?type` the office does not list keeps its tab row, so the visitor can get back to 전체.
-  const withTabs = !hideSingleKindTabs || tabs.length > 2 || params.assetType !== null;
+  const withTabs =
+    withTools && (!hideSingleKindTabs || tabs.length > 2 || params.assetType !== null);
 
   return (
     <div ref={topRef} className={styles.listings}>
@@ -141,29 +159,31 @@ export function AgencyListings({
           onChange={(v) => update({ assetType: v === ALL ? null : (v as AssetType) })}
         />
       )}
-      <div className={styles.listTools}>
-        <div className={styles.dealChips} role="group" aria-label="거래 유형">
-          <Chip selected={params.dealType === null} onClick={() => update({ dealType: null })}>
-            전체
-          </Chip>
-          {DEALS.map((d) => (
-            <Chip
-              key={d}
-              selected={params.dealType === d}
-              onClick={() => update({ dealType: params.dealType === d ? null : d })}
-            >
-              {DEAL_TYPE_LABEL[d]}
+      {withTools && (
+        <div className={styles.listTools}>
+          <div className={styles.dealChips} role="group" aria-label="거래 유형">
+            <Chip selected={params.dealType === null} onClick={() => update({ dealType: null })}>
+              전체
             </Chip>
-          ))}
+            {DEALS.map((d) => (
+              <Chip
+                key={d}
+                selected={params.dealType === d}
+                onClick={() => update({ dealType: params.dealType === d ? null : d })}
+              >
+                {DEAL_TYPE_LABEL[d]}
+              </Chip>
+            ))}
+          </div>
+          <Select
+            aria-label="정렬"
+            className={styles.sort}
+            value={params.sort}
+            onChange={(e) => update({ sort: e.target.value as ListingViewParams['sort'] })}
+            options={AGENCY_LISTING_SORTS.map((s) => ({ value: s, label: LISTING_SORT_LABEL[s] }))}
+          />
         </div>
-        <Select
-          aria-label="정렬"
-          className={styles.sort}
-          value={params.sort}
-          onChange={(e) => update({ sort: e.target.value as ListingViewParams['sort'] })}
-          options={AGENCY_LISTING_SORTS.map((s) => ({ value: s, label: LISTING_SORT_LABEL[s] }))}
-        />
-      </div>
+      )}
 
       <Panel withTabs={withTabs} tab={tab}>
         {listings.isPending ? (
@@ -203,16 +223,18 @@ export function AgencyListings({
           />
         ) : (
           <>
-            <p className={styles.resultCount} aria-live="polite">
-              <b className="num">{formatCount(page.total)}</b>건
-              {page.totalPages > 1 && (
-                <span>
-                  {' '}
-                  · {(page.page - 1) * AGENCY_LISTINGS_PAGE_SIZE + 1}–
-                  {(page.page - 1) * AGENCY_LISTINGS_PAGE_SIZE + page.items.length}번째
-                </span>
-              )}
-            </p>
+            {withTools && (
+              <p className={styles.resultCount} aria-live="polite">
+                <b className="num">{formatCount(page.total)}</b>건
+                {page.totalPages > 1 && (
+                  <span>
+                    {' '}
+                    · {(page.page - 1) * AGENCY_LISTINGS_PAGE_SIZE + 1}–
+                    {(page.page - 1) * AGENCY_LISTINGS_PAGE_SIZE + page.items.length}번째
+                  </span>
+                )}
+              </p>
+            )}
             {/* One list: cards on wide screens, compact rows on phones (CSS switch on the same
                 markup → no layout shift, no second copy of the list). */}
             <ul
@@ -225,6 +247,11 @@ export function AgencyListings({
                   <AgencyListingItem listing={l} showBrokerCount={!primaryOnly} />
                 </li>
               ))}
+              {trailing && !filtered && page.page >= page.totalPages && (
+                <li data-trailing="" style={trailingSpans(page.items.length)}>
+                  {trailing}
+                </li>
+              )}
             </ul>
             {page.totalPages > 1 && (
               <Pagination
@@ -239,6 +266,16 @@ export function AgencyListings({
       </Panel>
     </div>
   );
+}
+
+/**
+ * Columns left in the last row after `count` cards on a grid of 2, 3 and 4 columns (a full row when
+ * the cards end one), as `--rest-<columns>`: a grid with a fixed column count spans the trailing
+ * tile over them (`grid-column: span var(--rest-4)`), so it fills the row instead of leaving a gap.
+ */
+export function trailingSpans(count: number): CSSProperties {
+  const rest = (columns: number) => columns - (count % columns);
+  return { '--rest-2': rest(2), '--rest-3': rest(3), '--rest-4': rest(4) } as CSSProperties;
 }
 
 /** The tab panel of the 종류 tabs, or a plain wrapper when the tab row is left out. */

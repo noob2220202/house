@@ -58,11 +58,43 @@ const IMAGE_HOSTS = [
 ];
 
 /**
- * @param {{ dev?: boolean; mediaHosts?: string[]; postcodeScriptUrl?: string }} [options]
+ * CSP source of every office host (`<slug>.<root>`), with the scheme and port of the main site:
+ * "https://*.suncheonmap.kr", dev "http://*.localhost:3000". Null when the URL is unusable.
+ * @param {string | undefined} siteUrl
+ * @param {string} rootDomain
+ * @returns {string | null}
+ */
+export function officeHostsSource(siteUrl, rootDomain) {
+  if (!rootDomain) return null;
+  try {
+    const u = new URL(siteUrl || 'http://localhost:3000');
+    return `${u.protocol}//*.${rootDomain}${u.port ? `:${u.port}` : ''}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {{
+ *   dev?: boolean;
+ *   mediaHosts?: string[];
+ *   postcodeScriptUrl?: string;
+ *   siteUrl?: string;
+ *   frameAncestors?: string[];
+ * }} [options]
+ *   siteUrl: the main site, which the office pages frame (`/embed/map`, src/lib/map/embed.ts).
+ *   frameAncestors: who may frame the page (default: the same origin only).
  * @returns {string}
  */
-export function contentSecurityPolicy({ dev = false, mediaHosts = [], postcodeScriptUrl } = {}) {
+export function contentSecurityPolicy({
+  dev = false,
+  mediaHosts = [],
+  postcodeScriptUrl,
+  siteUrl,
+  frameAncestors = ["'self'"],
+} = {}) {
   const postcodeOverride = originOf(postcodeScriptUrl);
+  const mainOrigin = originOf(siteUrl);
   const directives = {
     'default-src': ["'self'"],
     'script-src': [
@@ -78,13 +110,18 @@ export function contentSecurityPolicy({ dev = false, mediaHosts = [], postcodeSc
     'img-src': ["'self'", 'data:', 'blob:', ...IMAGE_HOSTS, ...mediaHosts],
     'font-src': ["'self'", 'data:'],
     'connect-src': ["'self'", ...(dev ? ['ws:', 'wss:'] : [])],
-    'frame-src': ["'self'", ...YOUTUBE_FRAME, ...POSTCODE_FRAME],
+    'frame-src': [
+      "'self'",
+      ...(mainOrigin ? [mainOrigin] : []),
+      ...YOUTUBE_FRAME,
+      ...POSTCODE_FRAME,
+    ],
     'worker-src': ["'self'", 'blob:'],
     'manifest-src': ["'self'"],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
-    'frame-ancestors': ["'self'"],
+    'frame-ancestors': frameAncestors,
   };
   return Object.entries(directives)
     .map(([name, values]) => `${name} ${[...new Set(values)].join(' ')}`)

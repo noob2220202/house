@@ -6,6 +6,7 @@ export const ROBOTS_DISALLOW = [
   '/api/',
   '/mock-api/',
   '/dev/',
+  '/embed/',
   // Exact + subtree: a bare "/me" prefix would also block /media/* (listing photos).
   '/me$',
   '/me/',

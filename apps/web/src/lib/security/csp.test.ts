@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { NextConfig } from 'next';
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, parseOrigins } from '../../../csp.mjs';
+import { contentSecurityPolicy, officeHostsSource, parseOrigins } from '../../../csp.mjs';
 
 const directives = (policy: string) =>
   new Map(
@@ -72,10 +72,14 @@ describe('next.config.mjs', () => {
     const file = '../../../next.config.mjs';
     const config = ((await import(/* @vite-ignore */ file)) as { default: NextConfig }).default;
     const rules = (await config.headers?.()) ?? [];
-    const all = rules.find((r) => r.source === '/:path*')?.headers ?? [];
+    const all = rules.find((r) => r.source === '/:path((?!embed/).*)')?.headers ?? [];
     const csp = all.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
     expect(csp).toContain('script-src ');
     expect(all.some((h) => /report-only/i.test(h.key))).toBe(false);
+    expect(all.find((h) => h.key === 'X-Frame-Options')?.value).toBe('SAMEORIGIN');
+    expect(directives(csp).get('frame-ancestors')).toEqual(["'self'"]);
+    // Office pages frame the main site's map (/embed/map).
+    expect(directives(csp).get('frame-src')).toContain('http://localhost:3000');
 
     // The optimizer may fetch local /media (and the mock stand-ins) only — no API path, and no
     // loopback API host (it could otherwise be pointed at any path on the API's port).
@@ -93,5 +97,41 @@ describe('next.config.mjs', () => {
     };
     const media = rewrites.afterFiles.find((r) => r.source === '/media/:path*');
     expect(media?.destination).toMatch(/\/media\/:path\*$/);
+  });
+
+  it('lets only the office hosts frame /embed/* (the office sites map), never indexed', async () => {
+    const file = '../../../next.config.mjs';
+    const config = ((await import(/* @vite-ignore */ file)) as { default: NextConfig }).default;
+    const rules = (await config.headers?.()) ?? [];
+    const embed = rules.find((r) => r.source === '/embed/:path*')?.headers ?? [];
+    const csp = directives(embed.find((h) => h.key === 'Content-Security-Policy')?.value ?? '');
+    // Dev defaults: main site http://localhost:3000, office hosts http://<slug>.localhost:3000.
+    expect(csp.get('frame-ancestors')).toEqual(["'self'", 'http://*.localhost:3000']);
+    expect(csp.get('script-src')).toContain('https://dapi.kakao.com');
+    // SAMEORIGIN would refuse the office hosts; nginx's copy loses to frame-ancestors.
+    expect(embed.some((h) => h.key === 'X-Frame-Options')).toBe(false);
+    expect(embed.find((h) => h.key === 'X-Robots-Tag')?.value).toBe('noindex, nofollow');
+  });
+});
+
+describe('officeHostsSource', () => {
+  it('names every office host with the scheme and port of the main site', () => {
+    expect(officeHostsSource('https://suncheonmap.kr', 'suncheonmap.kr')).toBe(
+      'https://*.suncheonmap.kr',
+    );
+    expect(officeHostsSource('http://localhost:3000', 'localhost')).toBe('http://*.localhost:3000');
+    expect(officeHostsSource('https://suncheonmap.kr', '')).toBeNull();
+    expect(officeHostsSource('not a url', 'suncheonmap.kr')).toBeNull();
+  });
+
+  it('frame-ancestors and the main origin in frame-src come from the options', () => {
+    const p = directives(
+      contentSecurityPolicy({
+        siteUrl: 'https://suncheonmap.kr',
+        frameAncestors: ["'self'", 'https://*.suncheonmap.kr'],
+      }),
+    );
+    expect(p.get('frame-ancestors')).toEqual(["'self'", 'https://*.suncheonmap.kr']);
+    expect(p.get('frame-src')).toContain('https://suncheonmap.kr');
   });
 });

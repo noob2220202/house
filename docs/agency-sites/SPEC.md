@@ -372,14 +372,26 @@ Every endpoint: happy path, authz failure, validation failure in e2e (`test/e2e/
   the inquiry dialog, `source: 'SITE'`)), mobile compact header + sticky bottom bar (전화 / 문의하기), footer with the office
   disclosure (상호 · 대표 · 등록번호 · 주소 · 전화, the 공인중개사법 표시 items) + "이 홈페이지는 순천부동산지도가 제공해요" link to
   the main site + the platform business line. Brand colour = CSS vars from `AGENCY_SITE_COLORS` on the shell root.
-- Home (redesigned 2026-11-29): full-bleed hero on the office's brand colour (`--brand-press`; the cover photo under a
-  brand tint when there is one, else `OfficeContours` — topographic lines seeded by the agency id), logo, 등록 중개사무소
-  badge, place (읍면동, else the 읍/면/동 word of the road address), name, tagline, 대표 공인중개사, 공인중개사 수, 영업 상태,
-  문의하기 + number; a "직접 등록한 매물" panel (primary total + per-종류 links to `/?type=<asset>#listings`). Then 매물
-  (deal chips, sort, 종류 tabs only when the office lists more than one 종류, wider card grid → `/listing/<id>` relative,
-  `?page`), 사무소 소개 on a brand tint (facts, intro, people cards), 오시는 길 (address, 카카오맵 길찾기, phone, hours
-  with today highlighted, `MapView` — Kakao falls back to the static map automatically when the subdomain is not
-  registered in Kakao Developers), a brand 문의 band, dark footer.
+- Home (redesigned 2026-11-29, filled out 2026-11-30 for bare profiles): full-bleed hero on the office's brand colour
+  (`--brand-press`; the cover photo under a brand tint when there is one, else `OfficeContours` — topographic lines seeded
+  by the agency id), logo (initials without the leading 순천, `officeLogoName`), 등록 중개사무소 badge, place (읍면동, else
+  the 읍/면/동 word of the road address, else of the 지번 address), name, tagline, 대표 공인중개사, 전문 분야, 공인중개사 수,
+  영업 상태, address, 문의하기 + number; a "직접 등록한 매물" panel (primary total, the 3 newest primary listings as
+  photos → `/listing/<id>`, per-종류 links to `/?type=<asset>#listings`). Then 매물 (deal chips, sort and 종류 tabs only
+  from 5 listings or while the URL holds a filter; 종류 tabs only when the office lists more than one 종류; a 2/3/4-column
+  card grid → `/listing/<id>` relative, `?page`; the last page ends with a "찾는 매물이 없나요?" 문의 tile spanning the
+  rest of the row), 사무소 소개 on a brand tint (facts incl. 소재지, the intro only when written — no placeholder text,
+  the 대표 공인중개사 card with 문의하기 / 전화, the other people), 오시는 길 (the real Kakao map with the office's pin —
+  see "Maps on office hosts" — + "카카오맵에서 보기", address + 지번, 카카오맵 길찾기 to the coordinates, phone, hours
+  with today highlighted), a brand 문의 band, dark footer.
+- Maps on office hosts: Kakao serves its JS SDK only to registered site domains, and office hosts are not registered.
+  Under `MapFrameProvider` (the [slug] layout) a non-interactive Kakao `MapView` is `EmbeddedMapView`: an iframe of the
+  main site's `/embed/map?lat&lng&z` (a bare Kakao map; later views by `postMessage`, `src/lib/map/embed.ts`) with the
+  page's pins and overlays drawn on top at Kakao's pixel offsets. `/embed/*` sends `frame-ancestors 'self'
+  https://*.<root>` and no X-Frame-Options from Next (nginx's SAMEORIGIN loses to frame-ancestors in Chromium, WebKit
+  and Firefox), `X-Robots-Tag: noindex`, robots `Disallow: /embed/`, no notice popups. When the frame cannot draw the map
+  (SDK refused, no answer 10 s after load) the box keeps a plain surface — never the static 순천 illustration on an office
+  site, which would pass for real streets.
 - Listing detail: reuse the listing page in an `office` variant — only listings whose `primaryAgency.id` is the site's
   agency (else 404); no 관심/신고 buttons (신고 → link "순천부동산지도에서 신고하기" to the main listing URL), no similar
   listings from other offices, breadcrumbs to the office home, contact = this office only (inquiry dialog with
@@ -461,7 +473,7 @@ NULL` for slugs whose server file is live, remove files (keep certs) for slugs n
 - Permissions-Policy duplicate: `proxy_hide_header Permissions-Policy;` in `house-proxy.conf`, drop `interest-cohort=()`.
 - Tests in `deploy/tests` (pure functions: slug validation, server-file rendering; nginx render test additions) and
   shellcheck-clean scripts.
-- Docs: DEPLOY.md (DNS wildcard record, Kakao Developers 사이트 도메인 registration of office hosts, how certs appear),
+- Docs: DEPLOY.md (DNS wildcard record, no Kakao 사이트 도메인 per office — maps come through `/embed/map`, how certs appear),
   OPERATIONS.md (approving sites, checking `house-sites` logs, Let's Encrypt limits 50/week).
 
 ---

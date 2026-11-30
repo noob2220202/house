@@ -13,6 +13,7 @@ import {
   OFFICE_ROUTES,
   officeBrandCss,
   officeContactAgency,
+  officeLogoName,
   officePlace,
 } from '../lib/site';
 import { OfficeContactActions } from './OfficeContactActions';
@@ -60,7 +61,7 @@ export function OfficeLogo({
   return (
     <AgencyLogo
       className={className}
-      name={a.name}
+      name={officeLogoName(a.name)}
       seed={a.id}
       size={size}
       fallback="initials"
